@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	filippo.io/edwards25519 v1.2.0
-	github.com/anyproto/any-store v1.0.3
+	github.com/anyproto/any-store v1.0.4
 	github.com/anyproto/go-bip39 v1.0.0
 	github.com/anyproto/go-chash v0.1.0
 	github.com/anyproto/go-slip10 v1.0.1
@@ -47,7 +47,7 @@ require (
 	golang.org/x/tools v0.53.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
-	storj.io/drpc v1.1.0
+	storj.io/drpc v1.1.1
 )
 
 require (
