@@ -63,6 +63,21 @@ func (mr *MockCoordinatorClientMockRecorder) AccountDelete(ctx, conf any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccountDelete", reflect.TypeOf((*MockCoordinatorClient)(nil).AccountDelete), ctx, conf)
 }
 
+// AccountGrantsSet mocks base method.
+func (m *MockCoordinatorClient) AccountGrantsSet(ctx context.Context, entries []*coordinatorproto.AccountGrantsEntry) ([]*coordinatorproto.AccountGrantsResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AccountGrantsSet", ctx, entries)
+	ret0, _ := ret[0].([]*coordinatorproto.AccountGrantsResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AccountGrantsSet indicates an expected call of AccountGrantsSet.
+func (mr *MockCoordinatorClientMockRecorder) AccountGrantsSet(ctx, entries any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccountGrantsSet", reflect.TypeOf((*MockCoordinatorClient)(nil).AccountGrantsSet), ctx, entries)
+}
+
 // AccountLimitsSet mocks base method.
 func (m *MockCoordinatorClient) AccountLimitsSet(ctx context.Context, req *coordinatorproto.AccountLimitsSetRequest) error {
 	m.ctrl.T.Helper()
@@ -208,6 +223,21 @@ func (mr *MockCoordinatorClientMockRecorder) FileUsageReport(ctx, rows any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FileUsageReport", reflect.TypeOf((*MockCoordinatorClient)(nil).FileUsageReport), ctx, rows)
 }
 
+// GetSyncReceipt mocks base method.
+func (m *MockCoordinatorClient) GetSyncReceipt(ctx context.Context) (*coordinatorproto.GetSyncReceiptResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetSyncReceipt", ctx)
+	ret0, _ := ret[0].(*coordinatorproto.GetSyncReceiptResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetSyncReceipt indicates an expected call of GetSyncReceipt.
+func (mr *MockCoordinatorClientMockRecorder) GetSyncReceipt(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSyncReceipt", reflect.TypeOf((*MockCoordinatorClient)(nil).GetSyncReceipt), ctx)
+}
+
 // IdentityRepoGet mocks base method.
 func (m *MockCoordinatorClient) IdentityRepoGet(ctx context.Context, identities, kinds []string) ([]*identityrepoproto.DataWithIdentity, error) {
 	m.ctrl.T.Helper()
@@ -293,6 +323,21 @@ func (m *MockCoordinatorClient) NetworkConfiguration(ctx context.Context, curren
 func (mr *MockCoordinatorClientMockRecorder) NetworkConfiguration(ctx, currentId any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NetworkConfiguration", reflect.TypeOf((*MockCoordinatorClient)(nil).NetworkConfiguration), ctx, currentId)
+}
+
+// SpaceChildren mocks base method.
+func (m *MockCoordinatorClient) SpaceChildren(ctx context.Context, spaceId string) ([]*coordinatorproto.SpaceChild, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SpaceChildren", ctx, spaceId)
+	ret0, _ := ret[0].([]*coordinatorproto.SpaceChild)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SpaceChildren indicates an expected call of SpaceChildren.
+func (mr *MockCoordinatorClientMockRecorder) SpaceChildren(ctx, spaceId any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SpaceChildren", reflect.TypeOf((*MockCoordinatorClient)(nil).SpaceChildren), ctx, spaceId)
 }
 
 // SpaceDelete mocks base method.

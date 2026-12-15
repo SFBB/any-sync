@@ -42,6 +42,8 @@ type CoordinatorClient interface {
 	SpaceSign(ctx context.Context, payload SpaceSignPayload) (receipt *coordinatorproto.SpaceReceiptWithSignature, err error)
 	SpaceMakeShareable(ctx context.Context, spaceId string) (err error)
 	SpaceMakeUnshareable(ctx context.Context, spaceId, aclId string) (err error)
+	// SpaceChildren lists the child spaces of spaceId. The coordinator answers only an Admin or the Owner of that space.
+	SpaceChildren(ctx context.Context, spaceId string) (children []*coordinatorproto.SpaceChild, err error)
 	NetworkConfiguration(ctx context.Context, currentId string) (*coordinatorproto.NetworkConfigurationResponse, error)
 	IsNetworkNeedsUpdate(ctx context.Context) (bool, error)
 	DeletionLog(ctx context.Context, lastRecordId string, limit int) (records []*coordinatorproto.DeletionLogRecord, err error)
@@ -61,6 +63,11 @@ type CoordinatorClient interface {
 
 	FileLimitsGet(ctx context.Context, spaceId, identity string) (resp *coordinatorproto.FileLimitsGetResponse, err error)
 	FileUsageReport(ctx context.Context, rows []*coordinatorproto.FileUsageRow) (err error)
+
+	// AccountGrantsSet replaces the grants a source gives to accounts. The results answer the entries by index.
+	AccountGrantsSet(ctx context.Context, entries []*coordinatorproto.AccountGrantsEntry) (results []*coordinatorproto.AccountGrantsResult, err error)
+	// GetSyncReceipt returns the signed sync receipt of the calling account.
+	GetSyncReceipt(ctx context.Context) (resp *coordinatorproto.GetSyncReceiptResponse, err error)
 
 	app.Component
 }
@@ -325,6 +332,33 @@ func (c *coordinatorClient) FileUsageReport(ctx context.Context, rows []*coordin
 	})
 }
 
+func (c *coordinatorClient) AccountGrantsSet(ctx context.Context, entries []*coordinatorproto.AccountGrantsEntry) (results []*coordinatorproto.AccountGrantsResult, err error) {
+	err = c.doClient(ctx, func(cl coordinatorproto.DRPCCoordinatorClient) error {
+		resp, err := cl.AccountGrantsSet(ctx, &coordinatorproto.AccountGrantsSetRequest{Entries: entries})
+		if err != nil {
+			return rpcerr.Unwrap(err)
+		}
+		// one result per entry, in order: anything else says nothing about the entries
+		if len(resp.Results) != len(entries) {
+			return coordinatorproto.ErrUnexpected
+		}
+		results = resp.Results
+		return nil
+	})
+	return
+}
+
+func (c *coordinatorClient) GetSyncReceipt(ctx context.Context) (resp *coordinatorproto.GetSyncReceiptResponse, err error) {
+	err = c.doClient(ctx, func(cl coordinatorproto.DRPCCoordinatorClient) error {
+		resp, err = cl.GetSyncReceipt(ctx, &coordinatorproto.GetSyncReceiptRequest{})
+		if err != nil {
+			return rpcerr.Unwrap(err)
+		}
+		return nil
+	})
+	return
+}
+
 func (c *coordinatorClient) SpaceMakeShareable(ctx context.Context, spaceId string) (err error) {
 	return c.doClient(ctx, func(cl coordinatorproto.DRPCCoordinatorClient) error {
 		if _, err := cl.SpaceMakeShareable(ctx, &coordinatorproto.SpaceMakeShareableRequest{
@@ -346,6 +380,20 @@ func (c *coordinatorClient) SpaceMakeUnshareable(ctx context.Context, spaceId, a
 		}
 		return nil
 	})
+}
+
+func (c *coordinatorClient) SpaceChildren(ctx context.Context, spaceId string) (children []*coordinatorproto.SpaceChild, err error) {
+	err = c.doClient(ctx, func(cl coordinatorproto.DRPCCoordinatorClient) error {
+		resp, err := cl.SpaceChildren(ctx, &coordinatorproto.SpaceChildrenRequest{
+			SpaceId: spaceId,
+		})
+		if err != nil {
+			return rpcerr.Unwrap(err)
+		}
+		children = resp.Children
+		return nil
+	})
+	return
 }
 
 func (c *coordinatorClient) AclEventLog(ctx context.Context, accountId, lastRecordId string, limit int) (records []*coordinatorproto.AclEventLogRecord, err error) {

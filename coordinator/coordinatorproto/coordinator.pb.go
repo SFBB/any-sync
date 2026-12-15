@@ -7,6 +7,7 @@
 package coordinatorproto
 
 import (
+	authproto "github.com/anyproto/any-sync/auth/authproto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -38,7 +39,26 @@ const (
 	ErrorCodes_InboxMessageVerifyFailed       ErrorCodes = 11
 	ErrorCodes_SubscribePeerAlreadySubscribed ErrorCodes = 12
 	ErrorCodes_InviteStillActive              ErrorCodes = 13
-	ErrorCodes_ErrorOffset                    ErrorCodes = 300
+	// ParentSpaceNotAvailable - the parent space is not on the network yet: the coordinator does not know it,
+	// or its ACL has not reached the network. A later request can succeed
+	ErrorCodes_ParentSpaceNotAvailable ErrorCodes = 14
+	// ParentSpaceInvalid - the parent or the child is not a space that can be nested: a space of the wrong
+	// kind, a child as the parent, or a child whose header is not v1
+	ErrorCodes_ParentSpaceInvalid ErrorCodes = 15
+	// ParentPermissionDenied - the role of the account in the parent space is too low for what it asks:
+	// creating a child, removing a member of a child, changing its owner, deleting it or listing the children
+	ErrorCodes_ParentPermissionDenied ErrorCodes = 16
+	// ChildSpacesLimitReached - the owner of the parent space is at its childSpacesLimit
+	ErrorCodes_ChildSpacesLimitReached ErrorCodes = 17
+	// NotParentMember - an account added to a child space is not a member of the parent space
+	ErrorCodes_NotParentMember ErrorCodes = 18
+	// SpaceHasChildren - a space that still has child spaces cannot be deleted
+	ErrorCodes_SpaceHasChildren ErrorCodes = 19
+	// GuestRoleNotAllowed - the space type has no guest role, and the record would give an account that role
+	ErrorCodes_GuestRoleNotAllowed ErrorCodes = 20
+	// ParentSpaceDeleted - the parent space is deleted or its deletion is under way
+	ErrorCodes_ParentSpaceDeleted ErrorCodes = 21
+	ErrorCodes_ErrorOffset        ErrorCodes = 300
 )
 
 // Enum value maps for ErrorCodes.
@@ -58,6 +78,14 @@ var (
 		11:  "InboxMessageVerifyFailed",
 		12:  "SubscribePeerAlreadySubscribed",
 		13:  "InviteStillActive",
+		14:  "ParentSpaceNotAvailable",
+		15:  "ParentSpaceInvalid",
+		16:  "ParentPermissionDenied",
+		17:  "ChildSpacesLimitReached",
+		18:  "NotParentMember",
+		19:  "SpaceHasChildren",
+		20:  "GuestRoleNotAllowed",
+		21:  "ParentSpaceDeleted",
 		300: "ErrorOffset",
 	}
 	ErrorCodes_value = map[string]int32{
@@ -75,6 +103,14 @@ var (
 		"InboxMessageVerifyFailed":       11,
 		"SubscribePeerAlreadySubscribed": 12,
 		"InviteStillActive":              13,
+		"ParentSpaceNotAvailable":        14,
+		"ParentSpaceInvalid":             15,
+		"ParentPermissionDenied":         16,
+		"ChildSpacesLimitReached":        17,
+		"NotParentMember":                18,
+		"SpaceHasChildren":               19,
+		"GuestRoleNotAllowed":            20,
+		"ParentSpaceDeleted":             21,
 		"ErrorOffset":                    300,
 	}
 )
@@ -617,6 +653,66 @@ func (x NotifyEventType) Number() protoreflect.EnumNumber {
 // Deprecated: Use NotifyEventType.Descriptor instead.
 func (NotifyEventType) EnumDescriptor() ([]byte, []int) {
 	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{10}
+}
+
+type AccountGrantsStatus int32
+
+const (
+	// GrantsStatusUnknown - the coordinator did not say; the caller treats the entry as not applied
+	AccountGrantsStatus_GrantsStatusUnknown AccountGrantsStatus = 0
+	// GrantsApplied - the set is stored, or an equal set with this revision was stored before
+	AccountGrantsStatus_GrantsApplied AccountGrantsStatus = 1
+	// GrantsStale - the stored revision is newer; nothing changed
+	AccountGrantsStatus_GrantsStale AccountGrantsStatus = 2
+	// GrantsConflict - the stored set has this revision and other content; nothing changed
+	AccountGrantsStatus_GrantsConflict AccountGrantsStatus = 3
+	// GrantsInvalid - the entry is malformed or repeats another entry of the request
+	AccountGrantsStatus_GrantsInvalid AccountGrantsStatus = 4
+)
+
+// Enum value maps for AccountGrantsStatus.
+var (
+	AccountGrantsStatus_name = map[int32]string{
+		0: "GrantsStatusUnknown",
+		1: "GrantsApplied",
+		2: "GrantsStale",
+		3: "GrantsConflict",
+		4: "GrantsInvalid",
+	}
+	AccountGrantsStatus_value = map[string]int32{
+		"GrantsStatusUnknown": 0,
+		"GrantsApplied":       1,
+		"GrantsStale":         2,
+		"GrantsConflict":      3,
+		"GrantsInvalid":       4,
+	}
+)
+
+func (x AccountGrantsStatus) Enum() *AccountGrantsStatus {
+	p := new(AccountGrantsStatus)
+	*p = x
+	return p
+}
+
+func (x AccountGrantsStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AccountGrantsStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_enumTypes[11].Descriptor()
+}
+
+func (AccountGrantsStatus) Type() protoreflect.EnumType {
+	return &file_coordinator_coordinatorproto_protos_coordinator_proto_enumTypes[11]
+}
+
+func (x AccountGrantsStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AccountGrantsStatus.Descriptor instead.
+func (AccountGrantsStatus) EnumDescriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{11}
 }
 
 type SpaceSignRequest struct {
@@ -1205,8 +1301,11 @@ func (x *SpaceStatusCheckManyResponse) GetAccountLimits() *AccountLimits {
 type AccountLimits struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	SharedSpacesLimit uint32                 `protobuf:"varint,1,opt,name=sharedSpacesLimit,proto3" json:"sharedSpacesLimit,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// childSpacesLimit caps the child spaces of all the spaces the account owns. It is a plain number:
+	// 0 means the account may have no child spaces
+	ChildSpacesLimit uint32 `protobuf:"varint,2,opt,name=childSpacesLimit,proto3" json:"childSpacesLimit,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AccountLimits) Reset() {
@@ -1242,6 +1341,13 @@ func (*AccountLimits) Descriptor() ([]byte, []int) {
 func (x *AccountLimits) GetSharedSpacesLimit() uint32 {
 	if x != nil {
 		return x.SharedSpacesLimit
+	}
+	return 0
+}
+
+func (x *AccountLimits) GetChildSpacesLimit() uint32 {
+	if x != nil {
+		return x.ChildSpacesLimit
 	}
 	return 0
 }
@@ -2636,8 +2742,11 @@ type AccountLimitsSetRequest struct {
 	SpaceMembersRead      uint32                 `protobuf:"varint,4,opt,name=spaceMembersRead,proto3" json:"spaceMembersRead,omitempty"`
 	SpaceMembersWrite     uint32                 `protobuf:"varint,5,opt,name=spaceMembersWrite,proto3" json:"spaceMembersWrite,omitempty"`
 	SharedSpacesLimit     uint32                 `protobuf:"varint,6,opt,name=sharedSpacesLimit,proto3" json:"sharedSpacesLimit,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// childSpacesLimit caps the child spaces of all the spaces the account owns. It is a plain number:
+	// 0 means the account may have no child spaces
+	ChildSpacesLimit uint32 `protobuf:"varint,7,opt,name=childSpacesLimit,proto3" json:"childSpacesLimit,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AccountLimitsSetRequest) Reset() {
@@ -2708,6 +2817,13 @@ func (x *AccountLimitsSetRequest) GetSpaceMembersWrite() uint32 {
 func (x *AccountLimitsSetRequest) GetSharedSpacesLimit() uint32 {
 	if x != nil {
 		return x.SharedSpacesLimit
+	}
+	return 0
+}
+
+func (x *AccountLimitsSetRequest) GetChildSpacesLimit() uint32 {
+	if x != nil {
+		return x.ChildSpacesLimit
 	}
 	return 0
 }
@@ -3896,11 +4012,469 @@ func (*FileUsageReportResponse) Descriptor() ([]byte, []int) {
 	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{58}
 }
 
+// SpaceChildrenRequest contains the id of the parent space
+type SpaceChildrenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=spaceId,proto3" json:"spaceId,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpaceChildrenRequest) Reset() {
+	*x = SpaceChildrenRequest{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpaceChildrenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpaceChildrenRequest) ProtoMessage() {}
+
+func (x *SpaceChildrenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpaceChildrenRequest.ProtoReflect.Descriptor instead.
+func (*SpaceChildrenRequest) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *SpaceChildrenRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+// SpaceChildrenResponse contains the child spaces of the requested space
+type SpaceChildrenResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Children      []*SpaceChild          `protobuf:"bytes,1,rep,name=children,proto3" json:"children,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpaceChildrenResponse) Reset() {
+	*x = SpaceChildrenResponse{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpaceChildrenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpaceChildrenResponse) ProtoMessage() {}
+
+func (x *SpaceChildrenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpaceChildrenResponse.ProtoReflect.Descriptor instead.
+func (*SpaceChildrenResponse) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *SpaceChildrenResponse) GetChildren() []*SpaceChild {
+	if x != nil {
+		return x.Children
+	}
+	return nil
+}
+
+// SpaceChild describes one child space
+type SpaceChild struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=spaceId,proto3" json:"spaceId,omitempty"`
+	Status        SpaceStatus            `protobuf:"varint,2,opt,name=status,proto3,enum=coordinator.SpaceStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpaceChild) Reset() {
+	*x = SpaceChild{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpaceChild) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpaceChild) ProtoMessage() {}
+
+func (x *SpaceChild) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpaceChild.ProtoReflect.Descriptor instead.
+func (*SpaceChild) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *SpaceChild) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *SpaceChild) GetStatus() SpaceStatus {
+	if x != nil {
+		return x.Status
+	}
+	return SpaceStatus_SpaceStatusCreated
+}
+
+// AccountGrantsSetRequest carries independent entries, at most 1000.
+// A repeated (identity, source) pair in one request makes those entries invalid
+type AccountGrantsSetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Entries       []*AccountGrantsEntry  `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountGrantsSetRequest) Reset() {
+	*x = AccountGrantsSetRequest{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountGrantsSetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountGrantsSetRequest) ProtoMessage() {}
+
+func (x *AccountGrantsSetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountGrantsSetRequest.ProtoReflect.Descriptor instead.
+func (*AccountGrantsSetRequest) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *AccountGrantsSetRequest) GetEntries() []*AccountGrantsEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+// AccountGrantsEntry is the whole set of grants one source gives to one account
+type AccountGrantsEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// identity is the account in its string form
+	Identity string `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
+	Source   string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// grants replace the stored set; an empty list removes the rights and keeps the revision
+	Grants []*authproto.Grant `protobuf:"bytes,3,rep,name=grants,proto3" json:"grants,omitempty"`
+	// revision orders the sets of one (identity, source): only a newer one is applied
+	Revision      uint64 `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountGrantsEntry) Reset() {
+	*x = AccountGrantsEntry{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountGrantsEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountGrantsEntry) ProtoMessage() {}
+
+func (x *AccountGrantsEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountGrantsEntry.ProtoReflect.Descriptor instead.
+func (*AccountGrantsEntry) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *AccountGrantsEntry) GetIdentity() string {
+	if x != nil {
+		return x.Identity
+	}
+	return ""
+}
+
+func (x *AccountGrantsEntry) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *AccountGrantsEntry) GetGrants() []*authproto.Grant {
+	if x != nil {
+		return x.Grants
+	}
+	return nil
+}
+
+func (x *AccountGrantsEntry) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+// AccountGrantsSetResponse answers every entry of the request by its index
+type AccountGrantsSetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*AccountGrantsResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountGrantsSetResponse) Reset() {
+	*x = AccountGrantsSetResponse{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountGrantsSetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountGrantsSetResponse) ProtoMessage() {}
+
+func (x *AccountGrantsSetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountGrantsSetResponse.ProtoReflect.Descriptor instead.
+func (*AccountGrantsSetResponse) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *AccountGrantsSetResponse) GetResults() []*AccountGrantsResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+type AccountGrantsResult struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Status AccountGrantsStatus    `protobuf:"varint,1,opt,name=status,proto3,enum=coordinator.AccountGrantsStatus" json:"status,omitempty"`
+	// storedRevision is the revision the coordinator holds after the call
+	StoredRevision uint64 `protobuf:"varint,2,opt,name=storedRevision,proto3" json:"storedRevision,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AccountGrantsResult) Reset() {
+	*x = AccountGrantsResult{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountGrantsResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountGrantsResult) ProtoMessage() {}
+
+func (x *AccountGrantsResult) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountGrantsResult.ProtoReflect.Descriptor instead.
+func (*AccountGrantsResult) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *AccountGrantsResult) GetStatus() AccountGrantsStatus {
+	if x != nil {
+		return x.Status
+	}
+	return AccountGrantsStatus_GrantsStatusUnknown
+}
+
+func (x *AccountGrantsResult) GetStoredRevision() uint64 {
+	if x != nil {
+		return x.StoredRevision
+	}
+	return 0
+}
+
+type GetSyncReceiptRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSyncReceiptRequest) Reset() {
+	*x = GetSyncReceiptRequest{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSyncReceiptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSyncReceiptRequest) ProtoMessage() {}
+
+func (x *GetSyncReceiptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSyncReceiptRequest.ProtoReflect.Descriptor instead.
+func (*GetSyncReceiptRequest) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{66}
+}
+
+type GetSyncReceiptResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// receipt is a marshalled anySyncAuth.SignedReceipt; clients store and forward it as is
+	Receipt []byte `protobuf:"bytes,1,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	// enforced tells whether the nodes of the network deny writes without a grant
+	Enforced bool `protobuf:"varint,2,opt,name=enforced,proto3" json:"enforced,omitempty"`
+	// retryAfter is the time in seconds before a receipt without grants is worth asking for again
+	RetryAfter    uint32 `protobuf:"varint,3,opt,name=retryAfter,proto3" json:"retryAfter,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSyncReceiptResponse) Reset() {
+	*x = GetSyncReceiptResponse{}
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSyncReceiptResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSyncReceiptResponse) ProtoMessage() {}
+
+func (x *GetSyncReceiptResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSyncReceiptResponse.ProtoReflect.Descriptor instead.
+func (*GetSyncReceiptResponse) Descriptor() ([]byte, []int) {
+	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *GetSyncReceiptResponse) GetReceipt() []byte {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
+}
+
+func (x *GetSyncReceiptResponse) GetEnforced() bool {
+	if x != nil {
+		return x.Enforced
+	}
+	return false
+}
+
+func (x *GetSyncReceiptResponse) GetRetryAfter() uint32 {
+	if x != nil {
+		return x.RetryAfter
+	}
+	return 0
+}
+
 var File_coordinator_coordinatorproto_protos_coordinator_proto protoreflect.FileDescriptor
 
 const file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc = "" +
 	"\n" +
-	"5coordinator/coordinatorproto/protos/coordinator.proto\x12\vcoordinator\"\xc6\x01\n" +
+	"5coordinator/coordinatorproto/protos/coordinator.proto\x12\vcoordinator\x1a auth/authproto/protos/auth.proto\"\xc6\x01\n" +
 	"\x10SpaceSignRequest\x12\x18\n" +
 	"\aspaceId\x18\x01 \x01(\tR\aspaceId\x12\x16\n" +
 	"\x06header\x18\x02 \x01(\fR\x06header\x12$\n" +
@@ -3937,9 +4511,10 @@ const file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc = "" +
 	"\bspaceIds\x18\x01 \x03(\tR\bspaceIds\"\x9d\x01\n" +
 	"\x1cSpaceStatusCheckManyResponse\x12;\n" +
 	"\bpayloads\x18\x01 \x03(\v2\x1f.coordinator.SpaceStatusPayloadR\bpayloads\x12@\n" +
-	"\raccountLimits\x18\x02 \x01(\v2\x1a.coordinator.AccountLimitsR\raccountLimits\"=\n" +
+	"\raccountLimits\x18\x02 \x01(\v2\x1a.coordinator.AccountLimitsR\raccountLimits\"i\n" +
 	"\rAccountLimits\x12,\n" +
-	"\x11sharedSpacesLimit\x18\x01 \x01(\rR\x11sharedSpacesLimit\"\xe0\x01\n" +
+	"\x11sharedSpacesLimit\x18\x01 \x01(\rR\x11sharedSpacesLimit\x12*\n" +
+	"\x10childSpacesLimit\x18\x02 \x01(\rR\x10childSpacesLimit\"\xe0\x01\n" +
 	"\x18SpaceStatusChangeRequest\x12\x18\n" +
 	"\aspaceId\x18\x01 \x01(\tR\aspaceId\x12,\n" +
 	"\x11deletionPayloadId\x18\x02 \x01(\tR\x11deletionPayloadId\x12(\n" +
@@ -4018,14 +4593,15 @@ const file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc = "" +
 	"\aspaceId\x18\x01 \x01(\tR\aspaceId\x12\x18\n" +
 	"\aaclHead\x18\x02 \x01(\tR\aaclHead\"1\n" +
 	"\x15AclGetRecordsResponse\x12\x18\n" +
-	"\arecords\x18\x01 \x03(\fR\arecords\"\x8b\x02\n" +
+	"\arecords\x18\x01 \x03(\fR\arecords\"\xb7\x02\n" +
 	"\x17AccountLimitsSetRequest\x12\x1a\n" +
 	"\bidentity\x18\x01 \x01(\tR\bidentity\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x124\n" +
 	"\x15fileStorageLimitBytes\x18\x03 \x01(\x04R\x15fileStorageLimitBytes\x12*\n" +
 	"\x10spaceMembersRead\x18\x04 \x01(\rR\x10spaceMembersRead\x12,\n" +
 	"\x11spaceMembersWrite\x18\x05 \x01(\rR\x11spaceMembersWrite\x12,\n" +
-	"\x11sharedSpacesLimit\x18\x06 \x01(\rR\x11sharedSpacesLimit\"\x1a\n" +
+	"\x11sharedSpacesLimit\x18\x06 \x01(\rR\x11sharedSpacesLimit\x12*\n" +
+	"\x10childSpacesLimit\x18\a \x01(\rR\x10childSpacesLimit\"\x1a\n" +
 	"\x18AccountLimitsSetResponse\"n\n" +
 	"\x12AclEventLogRequest\x12(\n" +
 	"\x0faccountIdentity\x18\x01 \x01(\tR\x0faccountIdentity\x12\x18\n" +
@@ -4094,7 +4670,34 @@ const file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc = "" +
 	"\bidentity\x18\x02 \x01(\tR\bidentity\x12\"\n" +
 	"\fdurableBytes\x18\x03 \x01(\x04R\fdurableBytes\x12,\n" +
 	"\x11durableFilesCount\x18\x04 \x01(\x04R\x11durableFilesCount\"\x19\n" +
-	"\x17FileUsageReportResponse*\xd1\x02\n" +
+	"\x17FileUsageReportResponse\"0\n" +
+	"\x14SpaceChildrenRequest\x12\x18\n" +
+	"\aspaceId\x18\x01 \x01(\tR\aspaceId\"L\n" +
+	"\x15SpaceChildrenResponse\x123\n" +
+	"\bchildren\x18\x01 \x03(\v2\x17.coordinator.SpaceChildR\bchildren\"X\n" +
+	"\n" +
+	"SpaceChild\x12\x18\n" +
+	"\aspaceId\x18\x01 \x01(\tR\aspaceId\x120\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x18.coordinator.SpaceStatusR\x06status\"T\n" +
+	"\x17AccountGrantsSetRequest\x129\n" +
+	"\aentries\x18\x01 \x03(\v2\x1f.coordinator.AccountGrantsEntryR\aentries\"\x90\x01\n" +
+	"\x12AccountGrantsEntry\x12\x1a\n" +
+	"\bidentity\x18\x01 \x01(\tR\bidentity\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12*\n" +
+	"\x06grants\x18\x03 \x03(\v2\x12.anySyncAuth.GrantR\x06grants\x12\x1a\n" +
+	"\brevision\x18\x04 \x01(\x04R\brevision\"V\n" +
+	"\x18AccountGrantsSetResponse\x12:\n" +
+	"\aresults\x18\x01 \x03(\v2 .coordinator.AccountGrantsResultR\aresults\"w\n" +
+	"\x13AccountGrantsResult\x128\n" +
+	"\x06status\x18\x01 \x01(\x0e2 .coordinator.AccountGrantsStatusR\x06status\x12&\n" +
+	"\x0estoredRevision\x18\x02 \x01(\x04R\x0estoredRevision\"\x17\n" +
+	"\x15GetSyncReceiptRequest\"n\n" +
+	"\x16GetSyncReceiptResponse\x12\x18\n" +
+	"\areceipt\x18\x01 \x01(\fR\areceipt\x12\x1a\n" +
+	"\benforced\x18\x02 \x01(\bR\benforced\x12\x1e\n" +
+	"\n" +
+	"retryAfter\x18\x03 \x01(\rR\n" +
+	"retryAfter*\x9b\x04\n" +
 	"\n" +
 	"ErrorCodes\x12\x0e\n" +
 	"\n" +
@@ -4112,7 +4715,15 @@ const file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc = "" +
 	"\x12\x1c\n" +
 	"\x18InboxMessageVerifyFailed\x10\v\x12\"\n" +
 	"\x1eSubscribePeerAlreadySubscribed\x10\f\x12\x15\n" +
-	"\x11InviteStillActive\x10\r\x12\x10\n" +
+	"\x11InviteStillActive\x10\r\x12\x1b\n" +
+	"\x17ParentSpaceNotAvailable\x10\x0e\x12\x16\n" +
+	"\x12ParentSpaceInvalid\x10\x0f\x12\x1a\n" +
+	"\x16ParentPermissionDenied\x10\x10\x12\x1b\n" +
+	"\x17ChildSpacesLimitReached\x10\x11\x12\x13\n" +
+	"\x0fNotParentMember\x10\x12\x12\x14\n" +
+	"\x10SpaceHasChildren\x10\x13\x12\x17\n" +
+	"\x13GuestRoleNotAllowed\x10\x14\x12\x16\n" +
+	"\x12ParentSpaceDeleted\x10\x15\x12\x10\n" +
 	"\vErrorOffset\x10\xac\x02*\x97\x01\n" +
 	"\vSpaceStatus\x12\x16\n" +
 	"\x12SpaceStatusCreated\x10\x00\x12\x1e\n" +
@@ -4156,7 +4767,13 @@ const file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc = "" +
 	"\x0fNotifyEventType\x12\x14\n" +
 	"\x10UnspecifiedEvent\x10\x00\x12\x18\n" +
 	"\x14InboxNewMessageEvent\x10\x01\x12\x1d\n" +
-	"\x19NetworkConfigChangedEvent\x10\x022\x94\x10\n" +
+	"\x19NetworkConfigChangedEvent\x10\x02*y\n" +
+	"\x13AccountGrantsStatus\x12\x17\n" +
+	"\x13GrantsStatusUnknown\x10\x00\x12\x11\n" +
+	"\rGrantsApplied\x10\x01\x12\x0f\n" +
+	"\vGrantsStale\x10\x02\x12\x12\n" +
+	"\x0eGrantsConflict\x10\x03\x12\x11\n" +
+	"\rGrantsInvalid\x10\x042\xa8\x12\n" +
 	"\vCoordinator\x12J\n" +
 	"\tSpaceSign\x12\x1d.coordinator.SpaceSignRequest\x1a\x1e.coordinator.SpaceSignResponse\x12_\n" +
 	"\x10SpaceStatusCheck\x12$.coordinator.SpaceStatusCheckRequest\x1a%.coordinator.SpaceStatusCheckResponse\x12k\n" +
@@ -4180,7 +4797,10 @@ const file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc = "" +
 	"\x0fAclUploadInvite\x12#.coordinator.AclUploadInviteRequest\x1a$.coordinator.AclUploadInviteResponse\x12\\\n" +
 	"\x0fAclDeleteInvite\x12#.coordinator.AclDeleteInviteRequest\x1a$.coordinator.AclDeleteInviteResponse\x12V\n" +
 	"\rFileLimitsGet\x12!.coordinator.FileLimitsGetRequest\x1a\".coordinator.FileLimitsGetResponse\x12\\\n" +
-	"\x0fFileUsageReport\x12#.coordinator.FileUsageReportRequest\x1a$.coordinator.FileUsageReportResponseB\x1eZ\x1ccoordinator/coordinatorprotob\x06proto3"
+	"\x0fFileUsageReport\x12#.coordinator.FileUsageReportRequest\x1a$.coordinator.FileUsageReportResponse\x12V\n" +
+	"\rSpaceChildren\x12!.coordinator.SpaceChildrenRequest\x1a\".coordinator.SpaceChildrenResponse\x12_\n" +
+	"\x10AccountGrantsSet\x12$.coordinator.AccountGrantsSetRequest\x1a%.coordinator.AccountGrantsSetResponse\x12Y\n" +
+	"\x0eGetSyncReceipt\x12\".coordinator.GetSyncReceiptRequest\x1a#.coordinator.GetSyncReceiptResponseB\x1eZ\x1ccoordinator/coordinatorprotob\x06proto3"
 
 var (
 	file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescOnce sync.Once
@@ -4194,8 +4814,8 @@ func file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescGZIP() []
 	return file_coordinator_coordinatorproto_protos_coordinator_proto_rawDescData
 }
 
-var file_coordinator_coordinatorproto_protos_coordinator_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
+var file_coordinator_coordinatorproto_protos_coordinator_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
+var file_coordinator_coordinatorproto_protos_coordinator_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
 var file_coordinator_coordinatorproto_protos_coordinator_proto_goTypes = []any{
 	(ErrorCodes)(0),                             // 0: coordinator.ErrorCodes
 	(SpaceStatus)(0),                            // 1: coordinator.SpaceStatus
@@ -4208,141 +4828,164 @@ var file_coordinator_coordinatorproto_protos_coordinator_proto_goTypes = []any{
 	(InboxKeyType)(0),                           // 8: coordinator.InboxKeyType
 	(InboxPayloadType)(0),                       // 9: coordinator.InboxPayloadType
 	(NotifyEventType)(0),                        // 10: coordinator.NotifyEventType
-	(*SpaceSignRequest)(nil),                    // 11: coordinator.SpaceSignRequest
-	(*SpaceLimits)(nil),                         // 12: coordinator.SpaceLimits
-	(*SpaceStatusPayload)(nil),                  // 13: coordinator.SpaceStatusPayload
-	(*SpaceSignResponse)(nil),                   // 14: coordinator.SpaceSignResponse
-	(*SpaceReceiptWithSignature)(nil),           // 15: coordinator.SpaceReceiptWithSignature
-	(*SpaceReceipt)(nil),                        // 16: coordinator.SpaceReceipt
-	(*SpaceStatusCheckRequest)(nil),             // 17: coordinator.SpaceStatusCheckRequest
-	(*SpaceStatusCheckResponse)(nil),            // 18: coordinator.SpaceStatusCheckResponse
-	(*SpaceStatusCheckManyRequest)(nil),         // 19: coordinator.SpaceStatusCheckManyRequest
-	(*SpaceStatusCheckManyResponse)(nil),        // 20: coordinator.SpaceStatusCheckManyResponse
-	(*AccountLimits)(nil),                       // 21: coordinator.AccountLimits
-	(*SpaceStatusChangeRequest)(nil),            // 22: coordinator.SpaceStatusChangeRequest
-	(*SpaceStatusChangeResponse)(nil),           // 23: coordinator.SpaceStatusChangeResponse
-	(*SpaceMakeShareableRequest)(nil),           // 24: coordinator.SpaceMakeShareableRequest
-	(*SpaceMakeShareableResponse)(nil),          // 25: coordinator.SpaceMakeShareableResponse
-	(*SpaceMakeUnshareableRequest)(nil),         // 26: coordinator.SpaceMakeUnshareableRequest
-	(*SpaceMakeUnshareableResponse)(nil),        // 27: coordinator.SpaceMakeUnshareableResponse
-	(*NetworkConfigurationRequest)(nil),         // 28: coordinator.NetworkConfigurationRequest
-	(*NetworkConfigurationResponse)(nil),        // 29: coordinator.NetworkConfigurationResponse
-	(*Node)(nil),                                // 30: coordinator.Node
-	(*DeletionConfirmPayloadWithSignature)(nil), // 31: coordinator.DeletionConfirmPayloadWithSignature
-	(*DeletionConfirmPayload)(nil),              // 32: coordinator.DeletionConfirmPayload
-	(*DeletionLogRequest)(nil),                  // 33: coordinator.DeletionLogRequest
-	(*DeletionLogResponse)(nil),                 // 34: coordinator.DeletionLogResponse
-	(*DeletionLogRecord)(nil),                   // 35: coordinator.DeletionLogRecord
-	(*SpaceDeleteRequest)(nil),                  // 36: coordinator.SpaceDeleteRequest
-	(*SpaceDeleteResponse)(nil),                 // 37: coordinator.SpaceDeleteResponse
-	(*AccountDeleteRequest)(nil),                // 38: coordinator.AccountDeleteRequest
-	(*AccountDeletionConfirmPayload)(nil),       // 39: coordinator.AccountDeletionConfirmPayload
-	(*AccountDeleteResponse)(nil),               // 40: coordinator.AccountDeleteResponse
-	(*AccountRevertDeletionRequest)(nil),        // 41: coordinator.AccountRevertDeletionRequest
-	(*AccountRevertDeletionResponse)(nil),       // 42: coordinator.AccountRevertDeletionResponse
-	(*AclAddRecordRequest)(nil),                 // 43: coordinator.AclAddRecordRequest
-	(*AclAddRecordResponse)(nil),                // 44: coordinator.AclAddRecordResponse
-	(*AclGetRecordsRequest)(nil),                // 45: coordinator.AclGetRecordsRequest
-	(*AclGetRecordsResponse)(nil),               // 46: coordinator.AclGetRecordsResponse
-	(*AccountLimitsSetRequest)(nil),             // 47: coordinator.AccountLimitsSetRequest
-	(*AccountLimitsSetResponse)(nil),            // 48: coordinator.AccountLimitsSetResponse
-	(*AclEventLogRequest)(nil),                  // 49: coordinator.AclEventLogRequest
-	(*AclEventLogResponse)(nil),                 // 50: coordinator.AclEventLogResponse
-	(*AclEventLogRecord)(nil),                   // 51: coordinator.AclEventLogRecord
-	(*InboxMessage)(nil),                        // 52: coordinator.InboxMessage
-	(*InboxPacket)(nil),                         // 53: coordinator.InboxPacket
-	(*InboxPayload)(nil),                        // 54: coordinator.InboxPayload
-	(*InboxFetchRequest)(nil),                   // 55: coordinator.InboxFetchRequest
-	(*InboxFetchResponse)(nil),                  // 56: coordinator.InboxFetchResponse
-	(*InboxAddMessageRequest)(nil),              // 57: coordinator.InboxAddMessageRequest
-	(*InboxAddMessageResponse)(nil),             // 58: coordinator.InboxAddMessageResponse
-	(*NotifySubscribeRequest)(nil),              // 59: coordinator.NotifySubscribeRequest
-	(*NotifySubscribeEvent)(nil),                // 60: coordinator.NotifySubscribeEvent
-	(*AclUploadInviteRequest)(nil),              // 61: coordinator.AclUploadInviteRequest
-	(*AclUploadInviteResponse)(nil),             // 62: coordinator.AclUploadInviteResponse
-	(*AclDeleteInviteRequest)(nil),              // 63: coordinator.AclDeleteInviteRequest
-	(*AclDeleteInviteResponse)(nil),             // 64: coordinator.AclDeleteInviteResponse
-	(*FileLimitsGetRequest)(nil),                // 65: coordinator.FileLimitsGetRequest
-	(*FileLimitsGetResponse)(nil),               // 66: coordinator.FileLimitsGetResponse
-	(*FileUsageReportRequest)(nil),              // 67: coordinator.FileUsageReportRequest
-	(*FileUsageRow)(nil),                        // 68: coordinator.FileUsageRow
-	(*FileUsageReportResponse)(nil),             // 69: coordinator.FileUsageReportResponse
+	(AccountGrantsStatus)(0),                    // 11: coordinator.AccountGrantsStatus
+	(*SpaceSignRequest)(nil),                    // 12: coordinator.SpaceSignRequest
+	(*SpaceLimits)(nil),                         // 13: coordinator.SpaceLimits
+	(*SpaceStatusPayload)(nil),                  // 14: coordinator.SpaceStatusPayload
+	(*SpaceSignResponse)(nil),                   // 15: coordinator.SpaceSignResponse
+	(*SpaceReceiptWithSignature)(nil),           // 16: coordinator.SpaceReceiptWithSignature
+	(*SpaceReceipt)(nil),                        // 17: coordinator.SpaceReceipt
+	(*SpaceStatusCheckRequest)(nil),             // 18: coordinator.SpaceStatusCheckRequest
+	(*SpaceStatusCheckResponse)(nil),            // 19: coordinator.SpaceStatusCheckResponse
+	(*SpaceStatusCheckManyRequest)(nil),         // 20: coordinator.SpaceStatusCheckManyRequest
+	(*SpaceStatusCheckManyResponse)(nil),        // 21: coordinator.SpaceStatusCheckManyResponse
+	(*AccountLimits)(nil),                       // 22: coordinator.AccountLimits
+	(*SpaceStatusChangeRequest)(nil),            // 23: coordinator.SpaceStatusChangeRequest
+	(*SpaceStatusChangeResponse)(nil),           // 24: coordinator.SpaceStatusChangeResponse
+	(*SpaceMakeShareableRequest)(nil),           // 25: coordinator.SpaceMakeShareableRequest
+	(*SpaceMakeShareableResponse)(nil),          // 26: coordinator.SpaceMakeShareableResponse
+	(*SpaceMakeUnshareableRequest)(nil),         // 27: coordinator.SpaceMakeUnshareableRequest
+	(*SpaceMakeUnshareableResponse)(nil),        // 28: coordinator.SpaceMakeUnshareableResponse
+	(*NetworkConfigurationRequest)(nil),         // 29: coordinator.NetworkConfigurationRequest
+	(*NetworkConfigurationResponse)(nil),        // 30: coordinator.NetworkConfigurationResponse
+	(*Node)(nil),                                // 31: coordinator.Node
+	(*DeletionConfirmPayloadWithSignature)(nil), // 32: coordinator.DeletionConfirmPayloadWithSignature
+	(*DeletionConfirmPayload)(nil),              // 33: coordinator.DeletionConfirmPayload
+	(*DeletionLogRequest)(nil),                  // 34: coordinator.DeletionLogRequest
+	(*DeletionLogResponse)(nil),                 // 35: coordinator.DeletionLogResponse
+	(*DeletionLogRecord)(nil),                   // 36: coordinator.DeletionLogRecord
+	(*SpaceDeleteRequest)(nil),                  // 37: coordinator.SpaceDeleteRequest
+	(*SpaceDeleteResponse)(nil),                 // 38: coordinator.SpaceDeleteResponse
+	(*AccountDeleteRequest)(nil),                // 39: coordinator.AccountDeleteRequest
+	(*AccountDeletionConfirmPayload)(nil),       // 40: coordinator.AccountDeletionConfirmPayload
+	(*AccountDeleteResponse)(nil),               // 41: coordinator.AccountDeleteResponse
+	(*AccountRevertDeletionRequest)(nil),        // 42: coordinator.AccountRevertDeletionRequest
+	(*AccountRevertDeletionResponse)(nil),       // 43: coordinator.AccountRevertDeletionResponse
+	(*AclAddRecordRequest)(nil),                 // 44: coordinator.AclAddRecordRequest
+	(*AclAddRecordResponse)(nil),                // 45: coordinator.AclAddRecordResponse
+	(*AclGetRecordsRequest)(nil),                // 46: coordinator.AclGetRecordsRequest
+	(*AclGetRecordsResponse)(nil),               // 47: coordinator.AclGetRecordsResponse
+	(*AccountLimitsSetRequest)(nil),             // 48: coordinator.AccountLimitsSetRequest
+	(*AccountLimitsSetResponse)(nil),            // 49: coordinator.AccountLimitsSetResponse
+	(*AclEventLogRequest)(nil),                  // 50: coordinator.AclEventLogRequest
+	(*AclEventLogResponse)(nil),                 // 51: coordinator.AclEventLogResponse
+	(*AclEventLogRecord)(nil),                   // 52: coordinator.AclEventLogRecord
+	(*InboxMessage)(nil),                        // 53: coordinator.InboxMessage
+	(*InboxPacket)(nil),                         // 54: coordinator.InboxPacket
+	(*InboxPayload)(nil),                        // 55: coordinator.InboxPayload
+	(*InboxFetchRequest)(nil),                   // 56: coordinator.InboxFetchRequest
+	(*InboxFetchResponse)(nil),                  // 57: coordinator.InboxFetchResponse
+	(*InboxAddMessageRequest)(nil),              // 58: coordinator.InboxAddMessageRequest
+	(*InboxAddMessageResponse)(nil),             // 59: coordinator.InboxAddMessageResponse
+	(*NotifySubscribeRequest)(nil),              // 60: coordinator.NotifySubscribeRequest
+	(*NotifySubscribeEvent)(nil),                // 61: coordinator.NotifySubscribeEvent
+	(*AclUploadInviteRequest)(nil),              // 62: coordinator.AclUploadInviteRequest
+	(*AclUploadInviteResponse)(nil),             // 63: coordinator.AclUploadInviteResponse
+	(*AclDeleteInviteRequest)(nil),              // 64: coordinator.AclDeleteInviteRequest
+	(*AclDeleteInviteResponse)(nil),             // 65: coordinator.AclDeleteInviteResponse
+	(*FileLimitsGetRequest)(nil),                // 66: coordinator.FileLimitsGetRequest
+	(*FileLimitsGetResponse)(nil),               // 67: coordinator.FileLimitsGetResponse
+	(*FileUsageReportRequest)(nil),              // 68: coordinator.FileUsageReportRequest
+	(*FileUsageRow)(nil),                        // 69: coordinator.FileUsageRow
+	(*FileUsageReportResponse)(nil),             // 70: coordinator.FileUsageReportResponse
+	(*SpaceChildrenRequest)(nil),                // 71: coordinator.SpaceChildrenRequest
+	(*SpaceChildrenResponse)(nil),               // 72: coordinator.SpaceChildrenResponse
+	(*SpaceChild)(nil),                          // 73: coordinator.SpaceChild
+	(*AccountGrantsSetRequest)(nil),             // 74: coordinator.AccountGrantsSetRequest
+	(*AccountGrantsEntry)(nil),                  // 75: coordinator.AccountGrantsEntry
+	(*AccountGrantsSetResponse)(nil),            // 76: coordinator.AccountGrantsSetResponse
+	(*AccountGrantsResult)(nil),                 // 77: coordinator.AccountGrantsResult
+	(*GetSyncReceiptRequest)(nil),               // 78: coordinator.GetSyncReceiptRequest
+	(*GetSyncReceiptResponse)(nil),              // 79: coordinator.GetSyncReceiptResponse
+	(*authproto.Grant)(nil),                     // 80: anySyncAuth.Grant
 }
 var file_coordinator_coordinatorproto_protos_coordinator_proto_depIdxs = []int32{
 	1,  // 0: coordinator.SpaceStatusPayload.status:type_name -> coordinator.SpaceStatus
 	2,  // 1: coordinator.SpaceStatusPayload.permissions:type_name -> coordinator.SpacePermissions
-	12, // 2: coordinator.SpaceStatusPayload.limits:type_name -> coordinator.SpaceLimits
-	15, // 3: coordinator.SpaceSignResponse.receipt:type_name -> coordinator.SpaceReceiptWithSignature
-	13, // 4: coordinator.SpaceStatusCheckResponse.payload:type_name -> coordinator.SpaceStatusPayload
-	13, // 5: coordinator.SpaceStatusCheckManyResponse.payloads:type_name -> coordinator.SpaceStatusPayload
-	21, // 6: coordinator.SpaceStatusCheckManyResponse.accountLimits:type_name -> coordinator.AccountLimits
+	13, // 2: coordinator.SpaceStatusPayload.limits:type_name -> coordinator.SpaceLimits
+	16, // 3: coordinator.SpaceSignResponse.receipt:type_name -> coordinator.SpaceReceiptWithSignature
+	14, // 4: coordinator.SpaceStatusCheckResponse.payload:type_name -> coordinator.SpaceStatusPayload
+	14, // 5: coordinator.SpaceStatusCheckManyResponse.payloads:type_name -> coordinator.SpaceStatusPayload
+	22, // 6: coordinator.SpaceStatusCheckManyResponse.accountLimits:type_name -> coordinator.AccountLimits
 	4,  // 7: coordinator.SpaceStatusChangeRequest.deletionPayloadType:type_name -> coordinator.DeletionPayloadType
-	13, // 8: coordinator.SpaceStatusChangeResponse.payload:type_name -> coordinator.SpaceStatusPayload
-	30, // 9: coordinator.NetworkConfigurationResponse.nodes:type_name -> coordinator.Node
+	14, // 8: coordinator.SpaceStatusChangeResponse.payload:type_name -> coordinator.SpaceStatusPayload
+	31, // 9: coordinator.NetworkConfigurationResponse.nodes:type_name -> coordinator.Node
 	3,  // 10: coordinator.Node.types:type_name -> coordinator.NodeType
-	35, // 11: coordinator.DeletionLogResponse.records:type_name -> coordinator.DeletionLogRecord
+	36, // 11: coordinator.DeletionLogResponse.records:type_name -> coordinator.DeletionLogRecord
 	5,  // 12: coordinator.DeletionLogRecord.status:type_name -> coordinator.DeletionLogRecordStatus
-	51, // 13: coordinator.AclEventLogResponse.records:type_name -> coordinator.AclEventLogRecord
+	52, // 13: coordinator.AclEventLogResponse.records:type_name -> coordinator.AclEventLogRecord
 	6,  // 14: coordinator.AclEventLogRecord.type:type_name -> coordinator.AclEventLogRecordType
 	7,  // 15: coordinator.InboxMessage.packetType:type_name -> coordinator.InboxPacketType
-	53, // 16: coordinator.InboxMessage.packet:type_name -> coordinator.InboxPacket
+	54, // 16: coordinator.InboxMessage.packet:type_name -> coordinator.InboxPacket
 	8,  // 17: coordinator.InboxPacket.keyType:type_name -> coordinator.InboxKeyType
-	54, // 18: coordinator.InboxPacket.payload:type_name -> coordinator.InboxPayload
+	55, // 18: coordinator.InboxPacket.payload:type_name -> coordinator.InboxPayload
 	9,  // 19: coordinator.InboxPayload.payloadType:type_name -> coordinator.InboxPayloadType
-	52, // 20: coordinator.InboxFetchResponse.messages:type_name -> coordinator.InboxMessage
-	52, // 21: coordinator.InboxAddMessageRequest.message:type_name -> coordinator.InboxMessage
+	53, // 20: coordinator.InboxFetchResponse.messages:type_name -> coordinator.InboxMessage
+	53, // 21: coordinator.InboxAddMessageRequest.message:type_name -> coordinator.InboxMessage
 	10, // 22: coordinator.NotifySubscribeRequest.eventType:type_name -> coordinator.NotifyEventType
 	10, // 23: coordinator.NotifySubscribeEvent.eventType:type_name -> coordinator.NotifyEventType
-	68, // 24: coordinator.FileUsageReportRequest.rows:type_name -> coordinator.FileUsageRow
-	11, // 25: coordinator.Coordinator.SpaceSign:input_type -> coordinator.SpaceSignRequest
-	17, // 26: coordinator.Coordinator.SpaceStatusCheck:input_type -> coordinator.SpaceStatusCheckRequest
-	19, // 27: coordinator.Coordinator.SpaceStatusCheckMany:input_type -> coordinator.SpaceStatusCheckManyRequest
-	22, // 28: coordinator.Coordinator.SpaceStatusChange:input_type -> coordinator.SpaceStatusChangeRequest
-	24, // 29: coordinator.Coordinator.SpaceMakeShareable:input_type -> coordinator.SpaceMakeShareableRequest
-	26, // 30: coordinator.Coordinator.SpaceMakeUnshareable:input_type -> coordinator.SpaceMakeUnshareableRequest
-	28, // 31: coordinator.Coordinator.NetworkConfiguration:input_type -> coordinator.NetworkConfigurationRequest
-	33, // 32: coordinator.Coordinator.DeletionLog:input_type -> coordinator.DeletionLogRequest
-	36, // 33: coordinator.Coordinator.SpaceDelete:input_type -> coordinator.SpaceDeleteRequest
-	38, // 34: coordinator.Coordinator.AccountDelete:input_type -> coordinator.AccountDeleteRequest
-	41, // 35: coordinator.Coordinator.AccountRevertDeletion:input_type -> coordinator.AccountRevertDeletionRequest
-	43, // 36: coordinator.Coordinator.AclAddRecord:input_type -> coordinator.AclAddRecordRequest
-	45, // 37: coordinator.Coordinator.AclGetRecords:input_type -> coordinator.AclGetRecordsRequest
-	47, // 38: coordinator.Coordinator.AccountLimitsSet:input_type -> coordinator.AccountLimitsSetRequest
-	49, // 39: coordinator.Coordinator.AclEventLog:input_type -> coordinator.AclEventLogRequest
-	55, // 40: coordinator.Coordinator.InboxFetch:input_type -> coordinator.InboxFetchRequest
-	57, // 41: coordinator.Coordinator.InboxAddMessage:input_type -> coordinator.InboxAddMessageRequest
-	59, // 42: coordinator.Coordinator.NotifySubscribe:input_type -> coordinator.NotifySubscribeRequest
-	61, // 43: coordinator.Coordinator.AclUploadInvite:input_type -> coordinator.AclUploadInviteRequest
-	63, // 44: coordinator.Coordinator.AclDeleteInvite:input_type -> coordinator.AclDeleteInviteRequest
-	65, // 45: coordinator.Coordinator.FileLimitsGet:input_type -> coordinator.FileLimitsGetRequest
-	67, // 46: coordinator.Coordinator.FileUsageReport:input_type -> coordinator.FileUsageReportRequest
-	14, // 47: coordinator.Coordinator.SpaceSign:output_type -> coordinator.SpaceSignResponse
-	18, // 48: coordinator.Coordinator.SpaceStatusCheck:output_type -> coordinator.SpaceStatusCheckResponse
-	20, // 49: coordinator.Coordinator.SpaceStatusCheckMany:output_type -> coordinator.SpaceStatusCheckManyResponse
-	23, // 50: coordinator.Coordinator.SpaceStatusChange:output_type -> coordinator.SpaceStatusChangeResponse
-	25, // 51: coordinator.Coordinator.SpaceMakeShareable:output_type -> coordinator.SpaceMakeShareableResponse
-	27, // 52: coordinator.Coordinator.SpaceMakeUnshareable:output_type -> coordinator.SpaceMakeUnshareableResponse
-	29, // 53: coordinator.Coordinator.NetworkConfiguration:output_type -> coordinator.NetworkConfigurationResponse
-	34, // 54: coordinator.Coordinator.DeletionLog:output_type -> coordinator.DeletionLogResponse
-	37, // 55: coordinator.Coordinator.SpaceDelete:output_type -> coordinator.SpaceDeleteResponse
-	40, // 56: coordinator.Coordinator.AccountDelete:output_type -> coordinator.AccountDeleteResponse
-	42, // 57: coordinator.Coordinator.AccountRevertDeletion:output_type -> coordinator.AccountRevertDeletionResponse
-	44, // 58: coordinator.Coordinator.AclAddRecord:output_type -> coordinator.AclAddRecordResponse
-	46, // 59: coordinator.Coordinator.AclGetRecords:output_type -> coordinator.AclGetRecordsResponse
-	48, // 60: coordinator.Coordinator.AccountLimitsSet:output_type -> coordinator.AccountLimitsSetResponse
-	50, // 61: coordinator.Coordinator.AclEventLog:output_type -> coordinator.AclEventLogResponse
-	56, // 62: coordinator.Coordinator.InboxFetch:output_type -> coordinator.InboxFetchResponse
-	58, // 63: coordinator.Coordinator.InboxAddMessage:output_type -> coordinator.InboxAddMessageResponse
-	60, // 64: coordinator.Coordinator.NotifySubscribe:output_type -> coordinator.NotifySubscribeEvent
-	62, // 65: coordinator.Coordinator.AclUploadInvite:output_type -> coordinator.AclUploadInviteResponse
-	64, // 66: coordinator.Coordinator.AclDeleteInvite:output_type -> coordinator.AclDeleteInviteResponse
-	66, // 67: coordinator.Coordinator.FileLimitsGet:output_type -> coordinator.FileLimitsGetResponse
-	69, // 68: coordinator.Coordinator.FileUsageReport:output_type -> coordinator.FileUsageReportResponse
-	47, // [47:69] is the sub-list for method output_type
-	25, // [25:47] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	69, // 24: coordinator.FileUsageReportRequest.rows:type_name -> coordinator.FileUsageRow
+	73, // 25: coordinator.SpaceChildrenResponse.children:type_name -> coordinator.SpaceChild
+	1,  // 26: coordinator.SpaceChild.status:type_name -> coordinator.SpaceStatus
+	75, // 27: coordinator.AccountGrantsSetRequest.entries:type_name -> coordinator.AccountGrantsEntry
+	80, // 28: coordinator.AccountGrantsEntry.grants:type_name -> anySyncAuth.Grant
+	77, // 29: coordinator.AccountGrantsSetResponse.results:type_name -> coordinator.AccountGrantsResult
+	11, // 30: coordinator.AccountGrantsResult.status:type_name -> coordinator.AccountGrantsStatus
+	12, // 31: coordinator.Coordinator.SpaceSign:input_type -> coordinator.SpaceSignRequest
+	18, // 32: coordinator.Coordinator.SpaceStatusCheck:input_type -> coordinator.SpaceStatusCheckRequest
+	20, // 33: coordinator.Coordinator.SpaceStatusCheckMany:input_type -> coordinator.SpaceStatusCheckManyRequest
+	23, // 34: coordinator.Coordinator.SpaceStatusChange:input_type -> coordinator.SpaceStatusChangeRequest
+	25, // 35: coordinator.Coordinator.SpaceMakeShareable:input_type -> coordinator.SpaceMakeShareableRequest
+	27, // 36: coordinator.Coordinator.SpaceMakeUnshareable:input_type -> coordinator.SpaceMakeUnshareableRequest
+	29, // 37: coordinator.Coordinator.NetworkConfiguration:input_type -> coordinator.NetworkConfigurationRequest
+	34, // 38: coordinator.Coordinator.DeletionLog:input_type -> coordinator.DeletionLogRequest
+	37, // 39: coordinator.Coordinator.SpaceDelete:input_type -> coordinator.SpaceDeleteRequest
+	39, // 40: coordinator.Coordinator.AccountDelete:input_type -> coordinator.AccountDeleteRequest
+	42, // 41: coordinator.Coordinator.AccountRevertDeletion:input_type -> coordinator.AccountRevertDeletionRequest
+	44, // 42: coordinator.Coordinator.AclAddRecord:input_type -> coordinator.AclAddRecordRequest
+	46, // 43: coordinator.Coordinator.AclGetRecords:input_type -> coordinator.AclGetRecordsRequest
+	48, // 44: coordinator.Coordinator.AccountLimitsSet:input_type -> coordinator.AccountLimitsSetRequest
+	50, // 45: coordinator.Coordinator.AclEventLog:input_type -> coordinator.AclEventLogRequest
+	56, // 46: coordinator.Coordinator.InboxFetch:input_type -> coordinator.InboxFetchRequest
+	58, // 47: coordinator.Coordinator.InboxAddMessage:input_type -> coordinator.InboxAddMessageRequest
+	60, // 48: coordinator.Coordinator.NotifySubscribe:input_type -> coordinator.NotifySubscribeRequest
+	62, // 49: coordinator.Coordinator.AclUploadInvite:input_type -> coordinator.AclUploadInviteRequest
+	64, // 50: coordinator.Coordinator.AclDeleteInvite:input_type -> coordinator.AclDeleteInviteRequest
+	66, // 51: coordinator.Coordinator.FileLimitsGet:input_type -> coordinator.FileLimitsGetRequest
+	68, // 52: coordinator.Coordinator.FileUsageReport:input_type -> coordinator.FileUsageReportRequest
+	71, // 53: coordinator.Coordinator.SpaceChildren:input_type -> coordinator.SpaceChildrenRequest
+	74, // 54: coordinator.Coordinator.AccountGrantsSet:input_type -> coordinator.AccountGrantsSetRequest
+	78, // 55: coordinator.Coordinator.GetSyncReceipt:input_type -> coordinator.GetSyncReceiptRequest
+	15, // 56: coordinator.Coordinator.SpaceSign:output_type -> coordinator.SpaceSignResponse
+	19, // 57: coordinator.Coordinator.SpaceStatusCheck:output_type -> coordinator.SpaceStatusCheckResponse
+	21, // 58: coordinator.Coordinator.SpaceStatusCheckMany:output_type -> coordinator.SpaceStatusCheckManyResponse
+	24, // 59: coordinator.Coordinator.SpaceStatusChange:output_type -> coordinator.SpaceStatusChangeResponse
+	26, // 60: coordinator.Coordinator.SpaceMakeShareable:output_type -> coordinator.SpaceMakeShareableResponse
+	28, // 61: coordinator.Coordinator.SpaceMakeUnshareable:output_type -> coordinator.SpaceMakeUnshareableResponse
+	30, // 62: coordinator.Coordinator.NetworkConfiguration:output_type -> coordinator.NetworkConfigurationResponse
+	35, // 63: coordinator.Coordinator.DeletionLog:output_type -> coordinator.DeletionLogResponse
+	38, // 64: coordinator.Coordinator.SpaceDelete:output_type -> coordinator.SpaceDeleteResponse
+	41, // 65: coordinator.Coordinator.AccountDelete:output_type -> coordinator.AccountDeleteResponse
+	43, // 66: coordinator.Coordinator.AccountRevertDeletion:output_type -> coordinator.AccountRevertDeletionResponse
+	45, // 67: coordinator.Coordinator.AclAddRecord:output_type -> coordinator.AclAddRecordResponse
+	47, // 68: coordinator.Coordinator.AclGetRecords:output_type -> coordinator.AclGetRecordsResponse
+	49, // 69: coordinator.Coordinator.AccountLimitsSet:output_type -> coordinator.AccountLimitsSetResponse
+	51, // 70: coordinator.Coordinator.AclEventLog:output_type -> coordinator.AclEventLogResponse
+	57, // 71: coordinator.Coordinator.InboxFetch:output_type -> coordinator.InboxFetchResponse
+	59, // 72: coordinator.Coordinator.InboxAddMessage:output_type -> coordinator.InboxAddMessageResponse
+	61, // 73: coordinator.Coordinator.NotifySubscribe:output_type -> coordinator.NotifySubscribeEvent
+	63, // 74: coordinator.Coordinator.AclUploadInvite:output_type -> coordinator.AclUploadInviteResponse
+	65, // 75: coordinator.Coordinator.AclDeleteInvite:output_type -> coordinator.AclDeleteInviteResponse
+	67, // 76: coordinator.Coordinator.FileLimitsGet:output_type -> coordinator.FileLimitsGetResponse
+	70, // 77: coordinator.Coordinator.FileUsageReport:output_type -> coordinator.FileUsageReportResponse
+	72, // 78: coordinator.Coordinator.SpaceChildren:output_type -> coordinator.SpaceChildrenResponse
+	76, // 79: coordinator.Coordinator.AccountGrantsSet:output_type -> coordinator.AccountGrantsSetResponse
+	79, // 80: coordinator.Coordinator.GetSyncReceipt:output_type -> coordinator.GetSyncReceiptResponse
+	56, // [56:81] is the sub-list for method output_type
+	31, // [31:56] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_coordinator_coordinatorproto_protos_coordinator_proto_init() }
@@ -4355,8 +4998,8 @@ func file_coordinator_coordinatorproto_protos_coordinator_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc), len(file_coordinator_coordinatorproto_protos_coordinator_proto_rawDesc)),
-			NumEnums:      11,
-			NumMessages:   59,
+			NumEnums:      12,
+			NumMessages:   68,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
