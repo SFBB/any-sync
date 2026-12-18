@@ -16,6 +16,7 @@ import (
 	"github.com/anyproto/any-sync/commonspace/object/tree/objecttree"
 	"github.com/anyproto/any-sync/commonspace/object/tree/synctree/updatelistener"
 	"github.com/anyproto/any-sync/commonspace/object/tree/treestorage"
+	"github.com/anyproto/any-sync/commonspace/spacestate"
 	"github.com/anyproto/any-sync/commonspace/spacestorage"
 	"github.com/anyproto/any-sync/commonspace/sync/syncdeps"
 	"github.com/anyproto/any-sync/commonspace/syncstatus"
@@ -58,6 +59,7 @@ type syncTree struct {
 	syncStatus     syncstatus.StatusUpdater
 	listener       updatelistener.UpdateListener
 	statsCollector *TreeStatsCollector
+	refusals       refusals
 	onClose        func(id string)
 	isClosed       bool
 	isDeleted      bool
@@ -89,6 +91,8 @@ type BuildDeps struct {
 	PushGate syncdeps.PushGate
 	// PeerReads is nil where nobody asks what was read from a peer that refuses
 	PeerReads syncdeps.PeerReads
+	// RemoteLoads is told while the load of a tree asks peers; nil where nobody asks
+	RemoteLoads *spacestate.RemoteLoads
 	// Probe makes the remote fetch request the tree's root and current
 	// heads only (no change bodies). The response never yields a usable
 	// tree by itself, so Probe callers must supply a ValidateObjectTree
@@ -139,14 +143,10 @@ func buildSyncTree(ctx context.Context, peerId string, deps BuildDeps) (t SyncTr
 		listener:       deps.Listener,
 		syncStatus:     deps.SyncStatus,
 		statsCollector: deps.StatsCollector,
+		refusals:       refusals{gate: deps.PushGate, reads: deps.PeerReads, spaceId: deps.SpaceId},
 		buildTime:      time.Since(buildStart),
 	}
-	syncTree.ObjectSyncHandler = &syncHandler{
-		tree:       syncTree,
-		syncClient: syncClient,
-		refusals:   refusals{gate: deps.PushGate, reads: deps.PeerReads, spaceId: deps.SpaceId},
-		spaceId:    deps.SpaceId,
-	}
+	syncTree.ObjectSyncHandler = NewSyncHandler(syncTree, syncClient, deps.SpaceId)
 	t = syncTree
 	syncTree.Lock()
 	syncTree.afterBuild()
@@ -229,7 +229,8 @@ func (s *syncTree) AddContentWithValidator(ctx context.Context, content objecttr
 
 func (s *syncTree) AddRawChangesFromPeer(ctx context.Context, peerId string, changesPayload objecttree.RawChangesPayload) (res objecttree.AddResult, err error) {
 	if s.hasHeads(s, changesPayload.NewHeads) {
-		s.syncStatus.HeadsApply(peerId, s.Id(), s.Heads(), true)
+		heads := s.Heads()
+		s.syncStatus.HeadsApply(peerId, s.Id(), heads, s.refusals.hasAll(peerId, heads, changesPayload.NewHeads))
 		log.Debug("heads already applied", zap.String("treeId", s.Id()), zap.Strings("heads", changesPayload.NewHeads))
 		return objecttree.AddResult{
 			OldHeads: changesPayload.NewHeads,
@@ -259,6 +260,7 @@ func (s *syncTree) AddRawChangesFromPeer(ctx context.Context, peerId string, cha
 		}
 	}
 	if !slice.UnsortedEquals(prevHeads, curHeads) {
+		allAdded = allAdded && s.refusals.hasAll(peerId, curHeads, changesPayload.NewHeads)
 		s.syncStatus.HeadsApply(peerId, s.Id(), curHeads, allAdded)
 	}
 	return
